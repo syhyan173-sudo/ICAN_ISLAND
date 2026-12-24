@@ -469,8 +469,7 @@ private fun MusicIsland(
                     text = "Tutup",
                     onClick = onCollapse,
                     compact = true,
-                    background = Neo.OffWhite,
-                    modifier = Modifier.align(Alignment.TopEnd)
+                    background = Neo.OffWhite
                 )
             }
         }
