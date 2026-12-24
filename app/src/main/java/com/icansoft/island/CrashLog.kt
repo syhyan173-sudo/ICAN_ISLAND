@@ -10,15 +10,24 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * Menyimpan satu stacktrace terakhir ke file internal aplikasi agar crash
- * runtime (mis. di service overlay) bisa dibaca dan dilaporkan pengguna.
- * File dihapus setelah laporan ditutup. Tidak berisi isi notifikasi.
+ * Menyimpan satu laporan terakhir (crash atau kegagalan tahap service) ke file
+ * internal agar bisa dibaca pengguna. Dihapus setelah laporan ditutup.
+ * Tidak berisi isi notifikasi.
  */
 object CrashLog {
 
     private const val FILE_NAME = "last_crash.txt"
 
     fun record(context: Context, thread: Thread, error: Throwable) {
+        write(context, "Thread: ${thread.name}", error)
+    }
+
+    /** Kegagalan tertangani (mis. startForeground ditolak MIUI), bukan crash proses. */
+    fun recordIssue(context: Context, stage: String, error: Throwable) {
+        write(context, "Tahap: $stage", error)
+    }
+
+    private fun write(context: Context, contextLine: String, error: Throwable) {
         runCatching {
             val stack = StringWriter().also { sw ->
                 PrintWriter(sw).use { error.printStackTrace(it) }
@@ -32,7 +41,7 @@ object CrashLog {
                 appendLine("Waktu: $stamp")
                 appendLine("Perangkat: ${Build.MANUFACTURER} ${Build.MODEL} (Android ${Build.VERSION.RELEASE}, SDK ${Build.VERSION.SDK_INT})")
                 appendLine("Versi: $version")
-                appendLine("Thread: ${thread.name}")
+                appendLine(contextLine)
                 append(stack)
             }
             File(context.filesDir, FILE_NAME).writeText(text)

@@ -232,12 +232,12 @@ fun AnimationScreen(state: IslandUiState, graph: AppGraph, scope: CoroutineScope
 fun AboutScreen(state: IslandUiState) {
     val context = LocalContext.current
     var crashLog by remember { mutableStateOf(CrashLog.read(context)) }
-    NeoPage(title = "Tentang", subtitle = "Ican Soft Island 1.0.0") {
+    NeoPage(title = "Tentang", subtitle = "Ican Soft Island 1.0.1") {
         if (crashLog != null) {
             NeoCard(background = Neo.Warning) {
-                Text(text = "Laporan crash terakhir", fontSize = 15.sp, fontWeight = FontWeight.Black)
+                Text(text = "Laporan masalah terakhir", fontSize = 15.sp, fontWeight = FontWeight.Black)
                 Text(
-                    text = "Aplikasi sempat berhenti. Screenshot atau salin teks di bawah saat melapor; laporan dihapus dari perangkat setelah Anda menekan Hapus laporan.",
+                    text = "Aplikasi sempat berhenti atau service gagal dijalankan. Screenshot atau salin teks di bawah saat melapor; laporan dihapus dari perangkat setelah Anda menekan Hapus laporan.",
                     fontSize = 12.sp,
                     color = Neo.DarkGreen
                 )

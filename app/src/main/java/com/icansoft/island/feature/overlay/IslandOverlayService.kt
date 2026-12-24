@@ -9,6 +9,7 @@ import android.content.Intent
 import android.os.IBinder
 import android.util.Log
 import androidx.core.app.NotificationCompat
+import com.icansoft.island.CrashLog
 import com.icansoft.island.IcanIslandApp
 import com.icansoft.island.MainActivity
 import com.icansoft.island.R
@@ -39,21 +40,37 @@ class IslandOverlayService : Service() {
     override fun onCreate() {
         super.onCreate()
         graph = (application as IcanIslandApp).graph
-        createChannel()
-        startForeground(NOTIFICATION_ID, buildNotification())
+        val foregroundOk = runStage("startForeground") {
+            createChannel()
+            startForeground(NOTIFICATION_ID, buildNotification())
+        }
+        if (!foregroundOk) {
+            stopSelf()
+            return
+        }
 
-        graph.refreshPermissions()
+        runStage("refreshPermissions") { graph.refreshPermissions() }
         graph.stateStore.dispatch(IslandEvent.ServiceRunningChanged(true))
 
-        graph.systemStatusCollector.start()
-        graph.volumeManager.register()
-        graph.gameModeManager.start(serviceScope)
+        runStage("systemStatusCollector") { graph.systemStatusCollector.start() }
+        runStage("volumeManager") { graph.volumeManager.register() }
+        runStage("gameModeManager") { graph.gameModeManager.start(serviceScope) }
 
         val actions = OverlayActions(graph, serviceScope)
         val overlayController = OverlayWindowController(this, graph, actions)
         controller = overlayController
         serviceScope.launch { overlayController.collect(graph.stateStore.state) }
         startTicker()
+    }
+
+    /** Satu komponen gagal tidak boleh mematikan service; kegagalannya dicatat untuk laporan. */
+    private fun runStage(stage: String, block: () -> Unit): Boolean {
+        val result = runCatching(block)
+        result.exceptionOrNull()?.let { error ->
+            Log.w(TAG, "Tahap $stage gagal: ${error.javaClass.simpleName}")
+            CrashLog.recordIssue(this, stage, error)
+        }
+        return result.isSuccess
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -66,14 +83,14 @@ class IslandOverlayService : Service() {
 
     override fun onDestroy() {
         tickerJob?.cancel()
-        controller?.destroy()
+        runCatching { controller?.destroy() }
         controller = null
-        graph.gameModeManager.stop()
-        graph.systemStatusCollector.stop()
-        graph.volumeManager.unregister()
+        runCatching { graph.gameModeManager.stop() }
+        runCatching { graph.systemStatusCollector.stop() }
+        runCatching { graph.volumeManager.unregister() }
         serviceScope.cancel()
         graph.stateStore.dispatch(IslandEvent.ServiceRunningChanged(false))
-        stopForeground(STOP_FOREGROUND_REMOVE)
+        runCatching { stopForeground(STOP_FOREGROUND_REMOVE) }
         super.onDestroy()
     }
 

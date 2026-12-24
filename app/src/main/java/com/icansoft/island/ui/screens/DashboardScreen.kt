@@ -49,7 +49,7 @@ fun DashboardScreen(
     ) {
         if (crashLog != null) {
             NeoNotice(
-                text = "Aplikasi sempat berhenti. Buka Atur \u2192 Tentang untuk melihat laporan crash terakhir.",
+                text = "Aplikasi sempat berhenti atau service gagal. Buka Atur \u2192 Tentang untuk melihat laporan terakhir.",
                 background = Neo.Warning
             )
         }
@@ -92,7 +92,7 @@ private fun StatusHeroCard(
             )
         }
         Text(
-            text = "Ketuk pill island untuk membuka panel status, timer, dan stopwatch. Izin overlay wajib aktif sebelum service dinyalakan.",
+            text = "Ketuk pill island untuk membuka panel status, timer, dan stopwatch. Tahan lalu geser pill untuk memindahkannya, termasuk menempel di tepi layar. Izin overlay wajib aktif sebelum service dinyalakan.",
             color = Neo.Surface.copy(alpha = 0.82f),
             fontSize = 12.sp
         )

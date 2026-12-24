@@ -21,6 +21,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
 import android.os.SystemClock
+import android.util.Log
 import android.view.Display
 import android.view.Surface
 import androidx.core.content.ContextCompat
@@ -179,16 +180,20 @@ class SystemStatusCollector(
         if (registered) return
         registered = true
 
-        batteryReceiver.also {
-            val sticky = ContextCompat.registerReceiver(
-                context, it, IntentFilter(Intent.ACTION_BATTERY_CHANGED), ContextCompat.RECEIVER_EXPORTED
-            )
-            sticky?.let { intent -> batteryReceiver.onReceive(context, intent) }
-        }
+        runCatching {
+            batteryReceiver.also { receiver ->
+                val sticky = ContextCompat.registerReceiver(
+                    context, receiver, IntentFilter(Intent.ACTION_BATTERY_CHANGED), ContextCompat.RECEIVER_EXPORTED
+                )
+                sticky?.let { intent -> receiver.onReceive(context, intent) }
+            }
+        }.onFailure { Log.w(TAG, "Registrasi baterai gagal: ${it.javaClass.simpleName}") }
         runCatching {
             connectivityManager.registerDefaultNetworkCallback(networkCallback, mainHandler)
         }
-        audioManager.registerAudioDeviceCallback(audioDeviceCallback, mainHandler)
+        runCatching {
+            audioManager.registerAudioDeviceCallback(audioDeviceCallback, mainHandler)
+        }.onFailure { Log.w(TAG, "Registrasi audio gagal: ${it.javaClass.simpleName}") }
 
         headphonesConnected = runCatching {
             audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS).any { it.type in HEADPHONE_TYPES }
@@ -215,18 +220,22 @@ class SystemStatusCollector(
             }
             updateStatus(status.copy(rotation = label))
         }
-        ContextCompat.registerReceiver(
-            context, bluetoothReceiver,
-            IntentFilter(BluetoothAdapter.ACTION_STATE_CHANGED), ContextCompat.RECEIVER_EXPORTED
-        )
-        ContextCompat.registerReceiver(
-            context, screenReceiver,
-            IntentFilter().apply {
-                addAction(Intent.ACTION_SCREEN_ON)
-                addAction(Intent.ACTION_SCREEN_OFF)
-            },
-            ContextCompat.RECEIVER_EXPORTED
-        )
+        runCatching {
+            ContextCompat.registerReceiver(
+                context, bluetoothReceiver,
+                IntentFilter(BluetoothAdapter.ACTION_STATE_CHANGED), ContextCompat.RECEIVER_EXPORTED
+            )
+        }.onFailure { Log.w(TAG, "Registrasi bluetooth gagal: ${it.javaClass.simpleName}") }
+        runCatching {
+            ContextCompat.registerReceiver(
+                context, screenReceiver,
+                IntentFilter().apply {
+                    addAction(Intent.ACTION_SCREEN_ON)
+                    addAction(Intent.ACTION_SCREEN_OFF)
+                },
+                ContextCompat.RECEIVER_EXPORTED
+            )
+        }.onFailure { Log.w(TAG, "Registrasi layar gagal: ${it.javaClass.simpleName}") }
 
         val network = describeNetwork()
         lastNetwork = network
