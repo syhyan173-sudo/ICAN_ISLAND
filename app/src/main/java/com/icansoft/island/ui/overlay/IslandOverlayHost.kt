@@ -157,7 +157,8 @@ fun IslandOverlayHost(
                         width = cardWidth,
                         onPlayPause = actions::mediaPlayPause,
                         onNext = actions::mediaNext,
-                        onPrevious = actions::mediaPrevious
+                        onPrevious = actions::mediaPrevious,
+                        onCollapse = actions::collapse
                     )
                 } else {
                     CompactIsland(settings, actions::expand, dragModifier)
@@ -417,7 +418,8 @@ private fun MusicIsland(
     width: Dp,
     onPlayPause: () -> Unit,
     onNext: () -> Unit,
-    onPrevious: () -> Unit
+    onPrevious: () -> Unit,
+    onCollapse: () -> Unit = {}
 ) {
     val now = rememberTrackedNow(media.isPlaying, 1000L)
     val interpolated = if (media.isPlaying && media.speed > 0f && media.lastPositionUpdateElapsedMs > 0L) {
@@ -460,6 +462,15 @@ private fun MusicIsland(
                     color = Neo.Muted,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
+                )
+            }
+            if (onCollapse != null) {
+                NeoButton(
+                    text = "Tutup",
+                    onClick = onCollapse,
+                    compact = true,
+                    background = Neo.OffWhite,
+                    modifier = Modifier.align(Alignment.TopEnd)
                 )
             }
         }
