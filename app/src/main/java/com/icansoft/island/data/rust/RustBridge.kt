@@ -50,15 +50,13 @@ class RustBridge(private val fallback: IslandPolicy = KotlinFallbackPolicy) : Is
                 val cls = runCatching { Class.forName(name) }.getOrNull()
                 if (cls != null) {
                     try {
-                        val method = cls.getMethod("condenseNotificationJson", String::class.java)
-                        if (method.isSuccess) {
-                            nativeClass = cls
-                            nativeReady = true
-                            Log.i(TAG, "Rust core berhasil di-load dari: $name")
-                            return cls
-                        }
+                        cls.getMethod("condenseNotificationJson", String::class.java)
+                        nativeClass = cls
+                        nativeReady = true
+                        Log.i(TAG, "Rust core berhasil di-load dari: $name")
+                        return cls
                     } catch (_: NoSuchMethodException) {
-                        // method tidak ada, coba kandidat selanjutnya
+                        // method condenseNotificationJson tidak ada di class ini, coba kandidat selanjutnya
                     }
                 }
             }
