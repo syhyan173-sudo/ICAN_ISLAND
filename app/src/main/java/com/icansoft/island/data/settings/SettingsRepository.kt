@@ -81,7 +81,7 @@ class SettingsRepository(private val context: Context) {
         )
     }
 
-    private fun write(prefs: Preferences.MutablePreferences, settings: AppSettings) {
+    private fun write(prefs: MutablePreferences, settings: AppSettings) {
         prefs[Keys.ISLAND_ENABLED] = settings.islandEnabled
         prefs[Keys.GAME_MODE] = settings.gameMode.name
         prefs[Keys.GAME_PACKAGES] = settings.gamePackages
