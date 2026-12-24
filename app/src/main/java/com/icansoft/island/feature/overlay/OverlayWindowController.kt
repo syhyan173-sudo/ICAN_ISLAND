@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.PixelFormat
 import android.util.Log
 import android.view.Gravity
+import android.view.View
 import android.view.WindowManager
 import android.view.inputmethod.InputMethodManager
 import androidx.compose.ui.platform.ComposeView
@@ -158,6 +159,9 @@ class OverlayWindowController(
                 }
             }
         }
+        view.addOnLayoutChangeListener { v, _, _, _, _, _, _, _, _ ->
+            if (added) clampToScreen(v)
+        }
         newOwner.attach()
         val params = buildParams(state.settings.alignment, needFocus)
         val result = runCatching { windowManager.addView(view, params) }
@@ -213,6 +217,28 @@ class OverlayWindowController(
             .onFailure { Log.w(TAG, "Drag gagal: ${it.javaClass.simpleName}") }
     }
 
+    /**
+     * Saat kartu membesar dari garis (notifikasi/panel), geser tampilan seperlunya
+     * agar tetap di dalam layar. absX/absY tidak diubah supaya saat mengecil lagi
+     * garis kembali ke posisi simpanan (mis. menempel di tepi kanan).
+     */
+    private fun clampToScreen(view: View) {
+        val x = absX ?: return
+        val y = absY ?: return
+        val metrics = context.resources.displayMetrics
+        val minVisible = (MIN_VISIBLE_DP * density).roundToInt()
+        val width = view.width.coerceAtLeast(minVisible)
+        val height = view.height.coerceAtLeast(minVisible)
+        val nx = x.coerceIn(-(width - minVisible), (metrics.widthPixels - minVisible).coerceAtLeast(0))
+        val ny = y.coerceIn(0, (metrics.heightPixels - minVisible).coerceAtLeast(0))
+        val location = IntArray(2)
+        view.getLocationOnScreen(location)
+        if (location[0] == nx && location[1] == ny) return
+        val params = buildParams(graph.stateStore.current().settings.alignment, focusable, nx, ny)
+        runCatching { windowManager.updateViewLayout(view, params) }
+            .onFailure { Log.w(TAG, "Clamp gagal: ${it.javaClass.simpleName}") }
+    }
+
     /** Dipanggil saat jari dilepas; posisi px dikonversi ke dp lalu disimpan. */
     private fun commitPosition() {
         val x = absX ?: return
@@ -227,9 +253,12 @@ class OverlayWindowController(
         }
     }
 
-    private fun buildParams(alignment: IslandAlignment, needFocus: Boolean): WindowManager.LayoutParams {
-        val ax = absX
-        val ay = absY
+    private fun buildParams(
+        alignment: IslandAlignment,
+        needFocus: Boolean,
+        ax: Int? = absX,
+        ay: Int? = absY
+    ): WindowManager.LayoutParams {
         val gravity = if (ax != null && ay != null) {
             Gravity.TOP or Gravity.START
         } else {
