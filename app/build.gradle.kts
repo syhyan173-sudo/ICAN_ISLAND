@@ -12,14 +12,27 @@ android {
         applicationId = "com.icansoft.island"
         minSdk = 31
         targetSdk = 31
-        versionCode = 5
-        versionName = "1.0.4"
+        versionCode = 6
+        versionName = "1.0.5"
+    }
+
+    // Kunci tetap (bukan debug keystore acak milik runner CI) agar APK baru
+    // selalu bisa dipasang menimpa versi sebelumnya. Ini kunci uji publik,
+    // bukan untuk Google Play.
+    signingConfigs {
+        create("island") {
+            storeFile = rootProject.file("keystore/island-signing.jks")
+            storePassword = "icansoft-island"
+            keyAlias = "island"
+            keyPassword = "icansoft-island"
+        }
     }
 
     buildTypes {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
+            signingConfig = signingConfigs.getByName("island")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
@@ -27,6 +40,7 @@ android {
         }
         debug {
             isMinifyEnabled = false
+            signingConfig = signingConfigs.getByName("island")
         }
     }
 
