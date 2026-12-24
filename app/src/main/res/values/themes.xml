@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.IcanIsland" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/ican_background</item>
+        <item name="android:statusBarColor">@color/ican_background</item>
+        <item name="android:navigationBarColor">@color/ican_background</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:colorAccent">@color/ican_primary</item>
+    </style>
+
+    <style name="Theme.IcanIsland.QuickReply" parent="Theme.IcanIsland">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:backgroundDimEnabled">true</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowAnimationStyle">@null</item>
+    </style>
+</resources>

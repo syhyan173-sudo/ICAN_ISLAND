@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="ican_background">#F5F5F0</color>
+    <color name="ican_primary">#C7F45B</color>
+    <color name="ican_secondary">#071D16</color>
+</resources>

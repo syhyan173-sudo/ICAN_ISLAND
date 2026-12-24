@@ -1,0 +1,5 @@
+namespace island_core {
+    string condense_notification_json(string input);
+    string resolve_active_mode_json(string input);
+    string evaluate_game_mode_json(string input);
+};
