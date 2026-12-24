@@ -35,7 +35,6 @@ data class AppSettings(
     val hidePreview: Boolean = false,
     val hideSensitive: Boolean = true,
     val alignment: IslandAlignment = IslandAlignment.CENTER,
-    val compactIconOnly: Boolean = false,
     val limeOutline: Boolean = true,
     val fullWidthExpanded: Boolean = false,
     val animationsEnabled: Boolean = true,

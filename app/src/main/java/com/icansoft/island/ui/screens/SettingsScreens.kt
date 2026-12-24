@@ -106,9 +106,9 @@ fun AppearanceScreen(state: IslandUiState, graph: AppGraph, scope: CoroutineScop
             val custom = settings.offsetXDp != null && settings.offsetYDp != null
             Text(
                 text = if (custom) {
-                    "Posisi kustom aktif (${settings.offsetXDp} dp, ${settings.offsetYDp} dp). Geser pill island di layar untuk memindahkan; boleh nyempil di tepi layar."
+                    "Posisi kustom aktif (${settings.offsetXDp} dp, ${settings.offsetYDp} dp). Geser garis/kartu island di layar untuk memindahkan; boleh nyempil di tepi layar."
                 } else {
-                    "Posisi default di bawah status bar. Geser pill island di layar untuk memindahkan; boleh nyempil di tepi layar (minimal 44 dp tetap terlihat)."
+                    "Posisi default di bawah status bar. Geser garis/kartu island di layar untuk memindahkan; boleh nyempil di tepi layar (minimal 44 dp tetap terlihat)."
                 },
                 fontSize = 12.sp,
                 color = Neo.Muted
@@ -144,14 +144,8 @@ fun AppearanceScreen(state: IslandUiState, graph: AppGraph, scope: CoroutineScop
         NeoCard {
             Text(text = "Komponen", fontSize = 15.sp, fontWeight = FontWeight.Black)
             NeoSwitchRow(
-                title = "Compact hanya titik",
-                subtitle = "Sembunyikan teks pada pill ringkas",
-                checked = settings.compactIconOnly,
-                onCheckedChange = { value -> updateSettings { it.copy(compactIconOnly = value) } }
-            )
-            NeoSwitchRow(
                 title = "Garis tepi lime",
-                subtitle = "Border lime pada pill compact",
+                subtitle = "Garis island saat diam berwarna lime",
                 checked = settings.limeOutline,
                 onCheckedChange = { value -> updateSettings { it.copy(limeOutline = value) } }
             )
@@ -232,7 +226,7 @@ fun AnimationScreen(state: IslandUiState, graph: AppGraph, scope: CoroutineScope
 fun AboutScreen(state: IslandUiState) {
     val context = LocalContext.current
     var crashLog by remember { mutableStateOf(CrashLog.read(context)) }
-    NeoPage(title = "Tentang", subtitle = "Ican Soft Island 1.0.1") {
+    NeoPage(title = "Tentang", subtitle = "Ican Soft Island 1.0.2") {
         if (crashLog != null) {
             NeoCard(background = Neo.Warning) {
                 Text(text = "Laporan masalah terakhir", fontSize = 15.sp, fontWeight = FontWeight.Black)

@@ -92,7 +92,7 @@ private fun StatusHeroCard(
             )
         }
         Text(
-            text = "Ketuk pill island untuk membuka panel status, timer, dan stopwatch. Tahan lalu geser pill untuk memindahkannya, termasuk menempel di tepi layar. Izin overlay wajib aktif sebelum service dinyalakan.",
+            text = "Saat diam island mengecil jadi garis tipis di dekat tepi layar; membesar otomatis saat ada notifikasi, volume, event sistem, atau musik. Ketuk garis untuk membuka panel, tahan lalu geser untuk memindahkannya (boleh menempel di tepi layar). Izin overlay wajib aktif sebelum service dinyalakan.",
             color = Neo.Surface.copy(alpha = 0.82f),
             fontSize = 12.sp
         )

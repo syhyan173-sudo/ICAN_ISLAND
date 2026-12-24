@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
@@ -191,28 +190,24 @@ fun IslandOverlayHost(
     }
 }
 
+/** Saat diam island mengecil jadi garis tipis yang tidak menutupi layar; tetap bisa digeser dan diketuk. */
 @Composable
 private fun CompactIsland(settings: AppSettings, onExpand: () -> Unit, dragModifier: Modifier) {
-    val shape = RoundedCornerShape(999.dp)
-    Row(
+    val lineShape = RoundedCornerShape(999.dp)
+    Box(
         modifier = Modifier
-            .clip(shape)
-            .background(Neo.DarkGreen, shape)
-            .border(2.dp, if (settings.limeOutline) Neo.Lime else Neo.DarkGreen, shape)
+            .size(width = 52.dp, height = 22.dp)
             .then(dragModifier)
-            .clickable(onClick = onExpand)
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
+            .clickable(onClick = onExpand),
+        contentAlignment = Alignment.Center
     ) {
         Box(
-            Modifier
-                .size(9.dp)
-                .background(Neo.Lime, CircleShape)
+            modifier = Modifier
+                .width(40.dp)
+                .height(4.dp)
+                .background(if (settings.limeOutline) Neo.Lime else Neo.DarkGreen, lineShape)
+                .border(1.dp, Neo.Ink, lineShape)
         )
-        if (!settings.compactIconOnly) {
-            Text(text = "Ican Island", color = Neo.Lime, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
-        }
     }
 }
 

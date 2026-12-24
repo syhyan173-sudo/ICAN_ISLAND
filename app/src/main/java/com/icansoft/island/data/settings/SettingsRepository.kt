@@ -35,7 +35,6 @@ class SettingsRepository(private val context: Context) {
         val HIDE_PREVIEW = booleanPreferencesKey("hide_preview")
         val HIDE_SENSITIVE = booleanPreferencesKey("hide_sensitive")
         val ALIGNMENT = stringPreferencesKey("alignment")
-        val COMPACT_ICON_ONLY = booleanPreferencesKey("compact_icon_only")
         val LIME_OUTLINE = booleanPreferencesKey("lime_outline")
         val FULL_WIDTH_EXPANDED = booleanPreferencesKey("full_width_expanded")
         val ANIMATIONS_ENABLED = booleanPreferencesKey("animations_enabled")
@@ -74,7 +73,6 @@ class SettingsRepository(private val context: Context) {
             alignment = prefs[Keys.ALIGNMENT]?.let { name ->
                 runCatching { IslandAlignment.valueOf(name) }.getOrNull()
             } ?: defaults.alignment,
-            compactIconOnly = prefs[Keys.COMPACT_ICON_ONLY] ?: defaults.compactIconOnly,
             limeOutline = prefs[Keys.LIME_OUTLINE] ?: defaults.limeOutline,
             fullWidthExpanded = prefs[Keys.FULL_WIDTH_EXPANDED] ?: defaults.fullWidthExpanded,
             animationsEnabled = prefs[Keys.ANIMATIONS_ENABLED] ?: defaults.animationsEnabled,
@@ -94,7 +92,6 @@ class SettingsRepository(private val context: Context) {
         prefs[Keys.HIDE_PREVIEW] = settings.hidePreview
         prefs[Keys.HIDE_SENSITIVE] = settings.hideSensitive
         prefs[Keys.ALIGNMENT] = settings.alignment.name
-        prefs[Keys.COMPACT_ICON_ONLY] = settings.compactIconOnly
         prefs[Keys.LIME_OUTLINE] = settings.limeOutline
         prefs[Keys.FULL_WIDTH_EXPANDED] = settings.fullWidthExpanded
         prefs[Keys.ANIMATIONS_ENABLED] = settings.animationsEnabled
