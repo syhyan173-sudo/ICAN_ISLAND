@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: android-${{ github.ref }}
@@ -108,6 +108,25 @@ jobs:
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           retention-days: 14
+
+      # Setiap build sukses di main memperbarui release "Beta" (tag beta).
+      - name: Publish Beta release
+        if: success() && github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          apk=$(ls app/build/outputs/apk/debug/*.apk | head -n 1)
+          cp "$apk" ican-soft-island-beta.apk
+          version=$(grep -m1 'versionName' app/build.gradle.kts | sed -E 's/.*"([^"]+)".*/\1/')
+          notes="Ican Soft Island versi $version (build ${GITHUB_SHA::7}). Install APK di bawah; menimpa versi sebelumnya."
+          if gh release view beta >/dev/null 2>&1; then
+            gh release upload beta ican-soft-island-beta.apk --clobber
+            gh release edit beta --title "Beta" --notes "$notes" --latest
+          else
+            gh release create beta ican-soft-island-beta.apk --title "Beta" --notes "$notes" --latest --target "$GITHUB_SHA"
+          fi
 
       - name: Upload test report on failure
         if: failure()
