@@ -11,12 +11,15 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.icansoft.island.CrashLog
 import com.icansoft.island.core.model.GameMode
 import com.icansoft.island.core.model.IslandUiState
 import com.icansoft.island.di.AppGraph
@@ -38,10 +41,18 @@ fun DashboardScreen(
     scope: CoroutineScope,
     onNavigate: (AppScreen) -> Unit
 ) {
+    val context = LocalContext.current
+    val crashLog = remember { CrashLog.read(context) }
     NeoPage(
         title = "Ican Soft Island",
         subtitle = "Dynamic Island untuk Redmi Note 9 \u00B7 Android 12 / MIUI 13"
     ) {
+        if (crashLog != null) {
+            NeoNotice(
+                text = "Aplikasi sempat berhenti. Buka Atur \u2192 Tentang untuk melihat laporan crash terakhir.",
+                background = Neo.Warning
+            )
+        }
         StatusHeroCard(state = state, graph = graph, scope = scope, onNavigate = onNavigate)
         PermissionsCard(state = state, onNavigate = onNavigate)
         GameStatusCard(state = state, graph = graph, scope = scope, onNavigate = onNavigate)

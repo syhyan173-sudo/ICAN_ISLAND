@@ -10,6 +10,11 @@ class IcanIslandApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        val previous = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { thread, error ->
+            CrashLog.record(this, thread, error)
+            previous?.uncaughtException(thread, error)
+        }
         graph = AppGraph(this)
     }
 }

@@ -2,7 +2,6 @@ package com.icansoft.island.feature.overlay
 
 import android.content.Context
 import android.graphics.PixelFormat
-import android.os.SystemClock
 import android.util.Log
 import android.view.Gravity
 import android.view.WindowManager
@@ -11,7 +10,14 @@ import androidx.compose.ui.platform.ComposeView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
+import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.setViewTreeLifecycleOwner
+import androidx.lifecycle.setViewTreeViewModelStoreOwner
+import androidx.savedstate.SavedStateRegistry
+import androidx.savedstate.SavedStateRegistryController
+import androidx.savedstate.SavedStateRegistryOwner
+import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import com.icansoft.island.core.model.IslandAlignment
 import com.icansoft.island.core.model.IslandMode
 import com.icansoft.island.core.model.IslandUiState
@@ -30,16 +36,41 @@ class OverlayWindowController(
     private val graph: AppGraph,
     private val actions: OverlayActions
 ) {
-    private class OverlayLifecycleOwner : LifecycleOwner {
+    /**
+     * ComposeView yang ditambahkan lewat WindowManager dari Service tidak punya owner
+     * dari Activity/Fragment. Compose mewajibkan LifecycleOwner + SavedStateRegistryOwner
+     * saat view ter-attach; tanpa itu frame pertama melempar IllegalStateException dan
+     * proses mati. ViewModelStoreOwner disediakan untuk kelengkapan.
+     */
+    private class OverlayOwner : LifecycleOwner, SavedStateRegistryOwner, ViewModelStoreOwner {
         private val registry = LifecycleRegistry(this)
+        private val savedStateController = SavedStateRegistryController.create(this)
+        private val store = ViewModelStore()
+
         override val lifecycle: Lifecycle get() = registry
-        fun update(active: Boolean) {
-            registry.currentState = if (active) Lifecycle.State.RESUMED else Lifecycle.State.CREATED
+        override val savedStateRegistry: SavedStateRegistry
+            get() = savedStateController.savedStateRegistry
+        override val viewModelStore: ViewModelStore get() = store
+
+        fun attach() {
+            savedStateController.performAttach()
+            savedStateController.performRestore(null)
+            registry.currentState = Lifecycle.State.CREATED
+        }
+
+        fun resume() {
+            registry.currentState = Lifecycle.State.RESUMED
+        }
+
+        fun destroy() {
+            if (registry.currentState != Lifecycle.State.DESTROYED) {
+                registry.currentState = Lifecycle.State.DESTROYED
+            }
+            store.clear()
         }
     }
 
     private val windowManager = context.getSystemService(WindowManager::class.java)
-    private val lifecycleOwner = OverlayLifecycleOwner()
     private val density = context.resources.displayMetrics.density
     private val statusBarHeight: Int = runCatching {
         val resId = context.resources.getIdentifier("status_bar_height", "dimen", "android")
@@ -47,6 +78,7 @@ class OverlayWindowController(
     }.getOrDefault((24 * density).toInt())
 
     private var composeView: ComposeView? = null
+    private var owner: OverlayOwner? = null
     private var added = false
     private var focusable = false
     private var lastAlignment: IslandAlignment? = null
@@ -80,25 +112,30 @@ class OverlayWindowController(
     }
 
     private fun addWindow(state: IslandUiState, needFocus: Boolean) {
+        val newOwner = OverlayOwner()
         val view = ComposeView(context).apply {
-            setViewTreeLifecycleOwner(lifecycleOwner)
+            setViewTreeLifecycleOwner(newOwner)
+            setViewTreeSavedStateRegistryOwner(newOwner)
+            setViewTreeViewModelStoreOwner(newOwner)
             setContent {
                 IcanIslandTheme {
                     IslandOverlayHost(store = graph.stateStore, actions = actions)
                 }
             }
         }
-        lifecycleOwner.update(true)
+        newOwner.attach()
         val params = buildParams(state, needFocus)
         val result = runCatching { windowManager.addView(view, params) }
         if (result.isSuccess) {
             composeView = view
+            owner = newOwner
             added = true
             focusable = needFocus
             lastAlignment = state.settings.alignment
+            newOwner.resume()
         } else {
             Log.w(TAG, "Gagal menambahkan overlay: ${result.exceptionOrNull()?.javaClass?.simpleName}")
-            lifecycleOwner.update(false)
+            newOwner.destroy()
         }
     }
 
@@ -112,7 +149,8 @@ class OverlayWindowController(
         added = false
         focusable = false
         lastAlignment = null
-        lifecycleOwner.update(false)
+        owner?.destroy()
+        owner = null
     }
 
     private fun hideIme() {

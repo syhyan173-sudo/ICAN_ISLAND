@@ -8,14 +8,18 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.icansoft.island.CrashLog
 import com.icansoft.island.core.model.AppSettings
 import com.icansoft.island.core.model.IslandAlignment
 import com.icansoft.island.core.model.IslandUiState
@@ -205,7 +209,35 @@ fun AnimationScreen(state: IslandUiState, graph: AppGraph, scope: CoroutineScope
 
 @Composable
 fun AboutScreen(state: IslandUiState) {
+    val context = LocalContext.current
+    var crashLog by remember { mutableStateOf(CrashLog.read(context)) }
     NeoPage(title = "Tentang", subtitle = "Ican Soft Island 1.0.0") {
+        if (crashLog != null) {
+            NeoCard(background = Neo.Warning) {
+                Text(text = "Laporan crash terakhir", fontSize = 15.sp, fontWeight = FontWeight.Black)
+                Text(
+                    text = "Aplikasi sempat berhenti. Screenshot atau salin teks di bawah saat melapor; laporan dihapus dari perangkat setelah Anda menekan Hapus laporan.",
+                    fontSize = 12.sp,
+                    color = Neo.DarkGreen
+                )
+                Text(
+                    text = crashLog.orEmpty(),
+                    fontSize = 10.sp,
+                    lineHeight = 14.sp,
+                    color = Neo.Ink,
+                    fontFamily = FontFamily.Monospace
+                )
+                NeoButton(
+                    text = "Hapus laporan",
+                    onClick = {
+                        CrashLog.clear(context)
+                        crashLog = null
+                    },
+                    compact = true,
+                    background = Neo.Surface
+                )
+            }
+        }
         NeoCard(background = Neo.DarkGreen, borderColor = Neo.Ink) {
             Text(text = "Ican Soft Island", color = Neo.Lime, fontSize = 22.sp, fontWeight = FontWeight.Black)
             Text(
