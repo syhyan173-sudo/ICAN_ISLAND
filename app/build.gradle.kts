@@ -12,8 +12,8 @@ android {
         applicationId = "com.icansoft.island"
         minSdk = 31
         targetSdk = 31
-        versionCode = 6
-        versionName = "1.0.5"
+        versionCode = 7
+        versionName = "1.0.6"
     }
 
     // Kunci tetap (bukan debug keystore acak milik runner CI) agar APK baru

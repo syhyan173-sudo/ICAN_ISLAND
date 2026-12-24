@@ -2,7 +2,9 @@ package com.icansoft.island.feature.overlay
 
 import android.content.Intent
 import android.os.SystemClock
+import android.media.AudioManager
 import com.icansoft.island.core.model.NotificationView
+import com.icansoft.island.core.model.VolumeChannel
 import com.icansoft.island.di.AppGraph
 import com.icansoft.island.ui.quickreply.QuickReplyActivity
 import com.icansoft.island.state.IslandEvent
@@ -70,6 +72,20 @@ class OverlayActions(
     fun volumeToggleMute() = graph.volumeManager.toggleMute()
 
     fun volumeSetPercent(percent: Int) = graph.volumeManager.setPercent(percent)
+
+    fun volumeChannels(): List<VolumeChannel> = graph.volumeManager.channels()
+
+    fun volumeSetStream(stream: Int, percent: Int) {
+        graph.volumeManager.setStreamPercent(stream, percent)
+    }
+
+    fun volumeAdjustStream(stream: Int, raise: Boolean) {
+        graph.volumeManager.adjustStream(stream, raise)
+    }
+
+    fun volumeToggleStreamMute(stream: Int) {
+        graph.volumeManager.toggleStreamMute(stream)
+    }
 
     fun timerToggle() = graph.timerController.startOrPauseTimer()
 

@@ -1,11 +1,13 @@
 package com.icansoft.island.ui.overlay
 
+import android.media.AudioManager
 import android.os.SystemClock
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,6 +19,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
@@ -691,6 +694,8 @@ private fun ExpandedIsland(state: IslandUiState, width: Dp, actions: OverlayActi
             NeoButton(text = "Reset", onClick = actions::stopwatchReset, compact = true, background = Neo.Surface)
         }
 
+        PanelVolumeBlock(actions = actions)
+
         if (active != null) {
             val masked = settings.hidePreview || (active.isSensitive && settings.hideSensitive)
             Row(
@@ -733,3 +738,112 @@ private fun ExpandedIsland(state: IslandUiState, width: Dp, actions: OverlayActi
     }
 }
 
+
+/** Kontrol volume semua kanal langsung dari panel island (pengganti tombol volume fisik). */
+@Composable
+private fun PanelVolumeBlock(actions: OverlayActions) {
+    var selectedStream by remember { mutableStateOf(AudioManager.STREAM_MUSIC) }
+    var channels by remember { mutableStateOf(actions.volumeChannels()) }
+
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(700)
+            val fresh = actions.volumeChannels()
+            if (fresh != channels) channels = fresh
+        }
+    }
+
+    val channel = channels.firstOrNull { it.stream == selectedStream } ?: channels.firstOrNull() ?: return
+    val shapes = RoundedCornerShape(10.dp)
+    val refresh = { channels = actions.volumeChannels() }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(Neo.OffWhite, shapes)
+            .padding(8.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(text = "Volume", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Neo.Teal, modifier = Modifier.weight(1f))
+            Text(
+                text = channel.label + " \u00B7 " + when {
+                    channel.fixed -> "Terkunci"
+                    channel.muted -> "Bisu"
+                    else -> "${channel.percent}%"
+                },
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Black,
+                color = Neo.DarkGreen,
+                maxLines = 1
+            )
+            if (!channel.fixed) {
+                Spacer(Modifier.width(6.dp))
+                NeoButton(
+                    text = if (channel.muted) "Unmute" else "Bisu",
+                    onClick = {
+                        actions.volumeToggleStreamMute(channel.stream)
+                        refresh()
+                    },
+                    compact = true,
+                    background = Neo.Surface
+                )
+            }
+        }
+        if (!channel.fixed) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                NeoButton(
+                    text = "\u2212",
+                    onClick = {
+                        actions.volumeAdjustStream(channel.stream, false)
+                        refresh()
+                    },
+                    compact = true,
+                    background = Neo.Surface
+                )
+                NeoSlider(
+                    value = channel.percent / 100f,
+                    onValueChange = { value ->
+                        actions.volumeSetStream(channel.stream, (value * 100f).roundToInt().coerceIn(0, 100))
+                        refresh()
+                    },
+                    modifier = Modifier.weight(1f)
+                )
+                NeoButton(
+                    text = "+",
+                    onClick = {
+                        actions.volumeAdjustStream(channel.stream, true)
+                        refresh()
+                    },
+                    compact = true,
+                    background = Neo.Surface
+                )
+            }
+        }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            listOf(
+                AudioManager.STREAM_MUSIC to "Media",
+                AudioManager.STREAM_VOICE_CALL to "Telp",
+                AudioManager.STREAM_RING to "Dering",
+                AudioManager.STREAM_NOTIFICATION to "Notif",
+                AudioManager.STREAM_ALARM to "Alarm"
+            ).forEach { (stream, label) ->
+                NeoButton(
+                    text = label,
+                    onClick = { selectedStream = stream },
+                    compact = true,
+                    background = if (selectedStream == stream) Neo.Lime else Neo.Surface
+                )
+            }
+        }
+    }
+}
