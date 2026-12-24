@@ -339,7 +339,7 @@ mod tests {
             "body": "",
             "messages": [
                 {"sender": "A", "text": "halo", "timestamp_ms": 1},
-                {"sender": "A", "text": "pesan   terakhir", "timestamp_ms": 2}
+                {"sender": "A", "text": "pesan   terakhir yang sangat panjang", "timestamp_ms": 2}
             ],
             "timestamp_ms": 10,
             "max_preview_chars": 8
@@ -347,7 +347,7 @@ mod tests {
         .to_string();
         let out: Value = serde_json::from_str(&condense_notification_json(input)).unwrap();
         assert_eq!(out["display_title"], "WhatsApp");
-        assert_eq!(out["preview"], "pesan te");
+        assert_eq!(out["preview"], "pesan terakhir y");
         assert_eq!(out["message_count"], 2);
         assert_eq!(out["truncated"], true);
     }

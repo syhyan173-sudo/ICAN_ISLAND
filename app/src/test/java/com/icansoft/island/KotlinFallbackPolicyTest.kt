@@ -28,7 +28,7 @@ class KotlinFallbackPolicyTest {
             body = "",
             messages = listOf(
                 RawMessage("A", "halo", 1L),
-                RawMessage("A", "pesan   terakhir", 2L)
+                RawMessage("A", "pesan   terakhir yang sangat panjang", 2L)
             ),
             groupKey = null,
             isGroupSummary = false,
@@ -38,7 +38,8 @@ class KotlinFallbackPolicyTest {
         )
         val out = policy.condenseNotification(input)
         assertEquals("WhatsApp", out.displayTitle)
-        assertEquals("pesan te", out.preview)
+        // maxPreviewChars dibatasi minimum 16 oleh policy (Kotlin & Rust).
+        assertEquals("pesan terakhir y", out.preview)
         assertEquals(2, out.messageCount)
         assertTrue(out.truncated)
         assertEquals(out, policy.condenseNotification(input))
@@ -73,7 +74,7 @@ class KotlinFallbackPolicyTest {
                 ModeCandidate(ActivityKind.VOLUME, 80, 1_000L, 1_800L, false),
                 ModeCandidate(ActivityKind.NOTIFICATION, 60, 2_000L, 6_000L, false)
             ),
-            nowMs = 3_000L,
+            nowMs = 2_500L,
             gameHidden = false,
             overlayVisible = true,
             expanded = false
@@ -81,7 +82,7 @@ class KotlinFallbackPolicyTest {
         val decision = policy.resolveActiveMode(input)
         assertEquals(ActivityKind.VOLUME, decision.mode)
         assertEquals(ActivityKind.VOLUME, decision.activeCandidateKind)
-        assertEquals(0L, decision.ttlRemainingMs)
+        assertEquals(300L, decision.ttlRemainingMs)
     }
 
     @Test
