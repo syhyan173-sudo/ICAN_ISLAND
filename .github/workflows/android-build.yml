@@ -42,12 +42,65 @@ jobs:
       # Rust core opsional: runner ini tidak memasang Cargo/NDK, sehingga
       # app/build.gradle.kts melewati Rust dan memakai fallback Kotlin.
       - name: Unit tests
-        run: ./gradlew :app:testDebugUnitTest --no-daemon --console=plain
+        id: unit
+        shell: bash
+        run: |
+          set -o pipefail
+          ./gradlew :app:testDebugUnitTest --no-daemon --console=plain 2>&1 | tee gradle-test.log
 
       - name: Build debug APK
-        run: ./gradlew :app:assembleDebug --no-daemon --console=plain
+        id: apk
+        shell: bash
+        run: |
+          set -o pipefail
+          ./gradlew :app:assembleDebug --no-daemon --console=plain 2>&1 | tee gradle-apk.log
+
+      # Meneruskan detail error ke check-run annotations agar bisa dibaca tanpa membuka log.
+      - name: Surface failure details
+        if: failure()
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import glob, re, xml.etree.ElementTree as ET
+          emitted = 0
+          def emit(title, message):
+              global emitted
+              if emitted >= 12:
+                  return
+              emitted += 1
+              title = re.sub(r'[\r\n]+', ' ', title)[:120]
+              message = re.sub(r'\s+', ' ', message)[:350]
+              print(f"::error title={title}::{message}")
+
+          for f in glob.glob('app/build/test-results/testDebugUnitTest/*.xml'):
+              try:
+                  root = ET.parse(f).getroot()
+              except Exception:
+                  continue
+              for tc in root.iter('testcase'):
+                  for tag in ('failure', 'error'):
+                      for fail in tc.findall(tag):
+                          msg = fail.get('message') or ''
+                          body = (fail.text or '').strip().splitlines()
+                          head = ' / '.join(l.strip() for l in body[:4])
+                          emit(f"{tc.get('classname')}.{tc.get('name')}", f"{msg} {head}")
+
+          log_files = [f for f in ('gradle-test.log', 'gradle-apk.log') if glob.glob(f)]
+          if emitted == 0:
+              for lf in log_files:
+                  try:
+                      lines = open(lf, encoding='utf-8', errors='replace').read().splitlines()
+                  except OSError:
+                      continue
+                  for i, line in enumerate(lines):
+                      if re.search(r'^(e: |error:|ERROR:|FAILURE: |> Task .* FAILED|What went wrong|Caused by:)', line.strip()):
+                          emit('Gradle', ' '.join(lines[i:i+2]))
+          if emitted == 0:
+              emit('Gradle', 'Langkah gagal tanpa pesan yang bisa diparse; buka log di tab Actions.')
+          PY
 
       - name: Upload debug APK
+        if: success()
         uses: actions/upload-artifact@v4
         with:
           name: ican-soft-island-debug-apk
