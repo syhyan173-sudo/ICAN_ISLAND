@@ -37,12 +37,14 @@ import com.icansoft.island.ui.screens.GameModeScreen
 import com.icansoft.island.ui.screens.NotificationSettingsScreen
 import com.icansoft.island.ui.screens.PermissionScreen
 import com.icansoft.island.ui.screens.SettingsScreen
+import com.icansoft.island.ui.screens.VolumeScreen
 import com.icansoft.island.ui.theme.Neo
 
 enum class AppScreen(val label: String) {
     DASHBOARD("Beranda"),
     NOTIFICATIONS("Notifikasi"),
     GAME("Game"),
+    VOLUME("Volume"),
     SETTINGS("Atur"),
     PERMISSION("Izin"),
     APPEARANCE("Tampilan"),
@@ -84,6 +86,7 @@ fun IcanIslandRoot(graph: AppGraph) {
                 )
                 AppScreen.NOTIFICATIONS -> NotificationSettingsScreen(state, graph, scope, context)
                 AppScreen.GAME -> GameModeScreen(state, graph, scope, context)
+                AppScreen.VOLUME -> VolumeScreen(graph)
                 AppScreen.SETTINGS -> SettingsScreen(state = state, onNavigate = { screen = it })
                 AppScreen.PERMISSION -> PermissionScreen(state, graph, context)
                 AppScreen.APPEARANCE -> AppearanceScreen(state, graph, scope)
@@ -97,7 +100,7 @@ fun IcanIslandRoot(graph: AppGraph) {
 
 @Composable
 private fun NeoBottomBar(current: AppScreen, onSelect: (AppScreen) -> Unit) {
-    val tabs = listOf(AppScreen.DASHBOARD, AppScreen.NOTIFICATIONS, AppScreen.GAME, AppScreen.SETTINGS)
+    val tabs = listOf(AppScreen.DASHBOARD, AppScreen.NOTIFICATIONS, AppScreen.GAME, AppScreen.VOLUME, AppScreen.SETTINGS)
     Column(modifier = Modifier.fillMaxWidth()) {
         Box(
             Modifier

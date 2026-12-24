@@ -159,6 +159,14 @@ data class MediaView(
     val lastPositionUpdateElapsedMs: Long
 )
 
+data class VolumeChannel(
+    val stream: Int,
+    val label: String,
+    val percent: Int,
+    val muted: Boolean,
+    val fixed: Boolean
+)
+
 data class VolumeView(
     val index: Int,
     val min: Int,
