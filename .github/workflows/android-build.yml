@@ -63,9 +63,10 @@ jobs:
           python3 - <<'PY'
           import glob, re, xml.etree.ElementTree as ET
           emitted = 0
+          ROOT = 'file:///home/runner/work/ICAN_ISLAND/ICAN_ISLAND/'
           def emit(title, message):
               global emitted
-              if emitted >= 12:
+              if emitted >= 40:
                   return
               emitted += 1
               title = re.sub(r'[\r\n]+', ' ', title)[:120]
@@ -94,7 +95,7 @@ jobs:
                       continue
                   for i, line in enumerate(lines):
                       if re.search(r'^(e: |error:|ERROR:|FAILURE: |> Task .* FAILED|What went wrong|Caused by:)', line.strip()):
-                          emit('Gradle', ' '.join(lines[i:i+2]))
+                          emit('Gradle', ' '.join(lines[i:i+2]).replace(ROOT, ''))
           if emitted == 0:
               emit('Gradle', 'Langkah gagal tanpa pesan yang bisa diparse; buka log di tab Actions.')
           PY

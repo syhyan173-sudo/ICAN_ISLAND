@@ -288,8 +288,7 @@ class SystemStatusCollector(
         return runCatching {
             val manager = context.getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager
             val adapter = manager?.adapter ?: return null
-            adapter.bondedDevices?.firstOrNull { it.isConnected }?.name
-                ?: adapter.bondedDevices?.firstOrNull()?.name
+            adapter.bondedDevices?.firstOrNull()?.name
         }.getOrNull()
     }
 

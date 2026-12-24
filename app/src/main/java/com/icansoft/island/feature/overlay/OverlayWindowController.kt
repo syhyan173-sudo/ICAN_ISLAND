@@ -11,7 +11,7 @@ import androidx.compose.ui.platform.ComposeView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
-import androidx.lifecycle.ViewTreeLifecycleOwner
+import androidx.lifecycle.setViewTreeLifecycleOwner
 import com.icansoft.island.core.model.IslandAlignment
 import com.icansoft.island.core.model.IslandMode
 import com.icansoft.island.core.model.IslandUiState
@@ -81,7 +81,7 @@ class OverlayWindowController(
 
     private fun addWindow(state: IslandUiState, needFocus: Boolean) {
         val view = ComposeView(context).apply {
-            ViewTreeLifecycleOwner.set(this, lifecycleOwner)
+            setViewTreeLifecycleOwner(lifecycleOwner)
             setContent {
                 IcanIslandTheme {
                     IslandOverlayHost(store = graph.stateStore, actions = actions)

@@ -43,7 +43,7 @@ class NotificationParser(
         val appLabel = resolveAppLabel(pkg)
         val isSensitive = notification.visibility == Notification.VISIBILITY_SECRET
         val isGroupSummary = (notification.flags and Notification.FLAG_GROUP_SUMMARY) != 0
-        val groupKey = notification.groupKey ?: sbn.groupKey
+        val groupKey = notification.group ?: sbn.groupKey
 
         val raw = RawNotificationInput(
             key = sbn.key,
@@ -81,13 +81,15 @@ class NotificationParser(
 
     @Suppress("DEPRECATION")
     private fun extractMessages(extras: Bundle): List<RawMessage> {
-        val rawList: List<Notification.MessagingStyle.Message>? = runCatching {
-            extras.getParcelableArrayList<Notification.MessagingStyle.Message>(Notification.EXTRA_MESSAGES)
-        }.getOrNull()
-        if (rawList.isNullOrEmpty()) return emptyList()
+        val rawArray = runCatching { extras.getParcelableArray(Notification.EXTRA_MESSAGES) }.getOrNull()
+            ?: return emptyList()
+        val rawList: List<Notification.MessagingStyle.Message> = runCatching {
+            Notification.MessagingStyle.Message.getMessagesFromBundleArray(rawArray)
+        }.getOrNull().orEmpty()
+        if (rawList.isEmpty()) return emptyList()
         return rawList.takeLast(50).map { message ->
             val sender = runCatching { message.senderPerson?.name?.toString() }.getOrNull()
-                ?: runCatching { @Suppress("DEPRECATION") message.sender?.toString() }.getOrNull()
+                ?: runCatching { message.sender?.toString() }.getOrNull()
             RawMessage(
                 sender = sender,
                 text = runCatching { message.text?.toString().orEmpty() }.getOrDefault(""),

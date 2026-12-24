@@ -2,7 +2,7 @@ package com.icansoft.island.core.model
 
 import android.graphics.Bitmap
 
-enum class IslandMode { HIDDEN, COMPACT, NOTIFICATION, QUICK_REPLY, MUSIC, VOLUME, SYSTEM_EVENT, STATUS }
+enum class IslandMode { HIDDEN, COMPACT, NOTIFICATION, QUICK_REPLY, MUSIC, VOLUME, SYSTEM_EVENT, EXPANDED, STATUS }
 
 enum class IslandAlignment { LEFT, CENTER, RIGHT }
 
