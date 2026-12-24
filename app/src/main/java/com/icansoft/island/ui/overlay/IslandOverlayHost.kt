@@ -1,8 +1,6 @@
 package com.icansoft.island.ui.overlay
 
 import android.os.SystemClock
-import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -15,17 +13,14 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -55,6 +50,7 @@ import androidx.compose.ui.unit.sp
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import com.icansoft.island.core.model.AppSettings
+import com.icansoft.island.core.model.GameMode
 import com.icansoft.island.core.model.IslandMode
 import com.icansoft.island.core.model.IslandUiState
 import com.icansoft.island.core.model.MediaView
@@ -82,19 +78,11 @@ fun IslandOverlayHost(store: IslandStateStore, actions: OverlayActions) {
     val state by store.state.collectAsState()
     val settings = state.settings
     val maxWidth = (LocalConfiguration.current.screenWidthDp.dp - 16.dp).coerceAtLeast(240.dp)
-    val cardWidth = minOf(312.dp, maxWidth)
-    val duration = if (settings.animationsEnabled && !settings.reduceMotion) {
-        (180 * settings.animationSpeed).toInt().coerceIn(60, 400)
-    } else {
-        0
-    }
-    val rootModifier = if (duration > 0) {
-        Modifier.animateContentSize(animationSpec = tween(durationMillis = duration))
-    } else {
-        Modifier
-    }
+    val cardWidth = minOf(300.dp, maxWidth)
 
-    Box(modifier = rootModifier.padding(2.dp), contentAlignment = Alignment.TopCenter) {
+    // Sengaja tanpa animasi ukuran: window overlay bersifat WRAP_CONTENT, jadi
+    // menganimasikan ukuran membuat window di-resize tiap frame dan terlihat bergetar.
+    Box(modifier = Modifier.padding(2.dp), contentAlignment = Alignment.TopCenter) {
         when (state.mode) {
             IslandMode.HIDDEN -> Unit
             IslandMode.COMPACT -> CompactIsland(settings, actions::expand)
@@ -577,138 +565,117 @@ private fun ExpandedIsland(state: IslandUiState, width: Dp, actions: OverlayActi
     val settings = state.settings
     val timer = state.timer
     val stopwatchNow = rememberTrackedNow(timer.stopwatchRunning, 100L)
-    val maxPanelHeight = (LocalConfiguration.current.screenHeightDp.dp - 150.dp).coerceAtLeast(220.dp)
     val active = state.activeNotification
+    val blockShape = RoundedCornerShape(10.dp)
 
     NeoCard(modifier = Modifier.width(width), background = Neo.Surface, contentPadding = PaddingValues(12.dp)) {
+        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(text = "Ican Soft Island", fontSize = 14.sp, fontWeight = FontWeight.Black, color = Neo.DarkGreen)
+                Text(
+                    text = if (state.serviceRunning) {
+                        "Aktif \u00B7 ${if (state.rustAvailable) "Rust core" else "Kotlin fallback"}"
+                    } else {
+                        "Nonaktif"
+                    },
+                    fontSize = 10.sp,
+                    color = Neo.Muted
+                )
+            }
+            NeoButton(text = "Tutup", onClick = actions::collapse, compact = true, background = Neo.OffWhite)
+        }
+
+        val battery = if (state.status.batteryPercent >= 0) {
+            "${state.status.batteryPercent}%" + if (state.status.charging) " \u26A1" else ""
+        } else {
+            "Baterai \u2014"
+        }
+        val connection = when {
+            state.status.inCall -> "Panggilan"
+            state.status.headphonesConnected -> "Headphone"
+            state.status.bluetoothOn -> "Bluetooth"
+            else -> null
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            NeoBadge(text = battery, background = Neo.OffWhite)
+            NeoBadge(text = state.status.network, background = Neo.OffWhite)
+            if (connection != null) NeoBadge(text = connection, background = Neo.OffWhite)
+        }
+
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(max = maxPanelHeight)
-                .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+                .background(Neo.OffWhite, blockShape)
+                .padding(8.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(text = "Ican Soft Island", fontSize = 15.sp, fontWeight = FontWeight.Black, color = Neo.DarkGreen)
-                    Text(
-                        text = if (state.serviceRunning) "Aktif \u00B7 ${if (state.rustAvailable) "Rust core" else "Kotlin fallback"}" else "Nonaktif",
-                        fontSize = 10.sp,
-                        color = Neo.Muted
+                Text(text = "Timer", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Neo.Teal, modifier = Modifier.weight(1f))
+                Text(text = TimerController.formatDuration(timer.timerRemainingMs), fontSize = 15.sp, fontWeight = FontWeight.Black, color = Neo.DarkGreen)
+                Spacer(Modifier.width(6.dp))
+                NeoButton(
+                    text = if (timer.timerRunning) "Jeda" else "Mulai",
+                    onClick = actions::timerToggle,
+                    compact = true,
+                    background = Neo.Lime
+                )
+                Spacer(Modifier.width(4.dp))
+                NeoButton(text = "Reset", onClick = actions::timerReset, compact = true, background = Neo.Surface)
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                listOf(1 to "1 mnt", 5 to "5 mnt", 10 to "10 mnt").forEach { (minutes, label) ->
+                    val target = minutes * 60_000L
+                    NeoButton(
+                        text = label,
+                        onClick = { actions.timerSetDuration(target) },
+                        compact = true,
+                        background = if (timer.timerDurationMs == target) Neo.Lime else Neo.Surface
                     )
                 }
-                NeoButton(text = "Tutup", onClick = actions::collapse, compact = true, background = Neo.OffWhite)
             }
+        }
 
-            val cells = listOf(
-                "Baterai" to (if (state.status.batteryPercent >= 0) {
-                    "${state.status.batteryPercent}%" + if (state.status.charging) " \u00B7 mengisi" else ""
-                } else {
-                    "\u2014"
-                }),
-                "Jaringan" to state.status.network,
-                "Bluetooth" to if (state.status.bluetoothOn) {
-                    "Aktif" + (state.status.bluetoothName?.let { " \u00B7 $it" } ?: "")
-                } else {
-                    "Nonaktif"
-                },
-                "Headphone" to if (state.status.headphonesConnected) "Terhubung" else "Tidak terhubung",
-                "Panggilan" to if (state.status.inCall) "Aktif" else "Tidak ada",
-                "Rotasi" to state.status.rotation
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(Neo.OffWhite, blockShape)
+                .padding(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(text = "Stopwatch", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Neo.Teal, modifier = Modifier.weight(1f))
+            Text(
+                text = TimerController.formatStopwatch(TimerController.stopwatchElapsed(timer, stopwatchNow)),
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Black,
+                color = Neo.DarkGreen
             )
-            cells.chunked(2).forEach { row ->
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    row.forEach { (label, value) ->
-                        val cellShape = RoundedCornerShape(10.dp)
-                        Column(
-                            modifier = Modifier
-                                .weight(1f)
-                                .background(Neo.OffWhite, cellShape)
-                                .border(2.dp, Neo.Ink, cellShape)
-                                .padding(8.dp)
-                        ) {
-                            Text(text = label, fontSize = 10.sp, color = Neo.Muted)
-                            Text(text = value, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
-                    }
-                    if (row.size == 1) Spacer(Modifier.weight(1f))
-                }
-            }
+            Spacer(Modifier.width(6.dp))
+            NeoButton(
+                text = if (timer.stopwatchRunning) "Jeda" else "Mulai",
+                onClick = actions::stopwatchToggle,
+                compact = true,
+                background = Neo.Lime
+            )
+            Spacer(Modifier.width(4.dp))
+            NeoButton(text = "Reset", onClick = actions::stopwatchReset, compact = true, background = Neo.Surface)
+        }
 
-            val blockShape = RoundedCornerShape(12.dp)
-            Column(
+        if (active != null) {
+            val masked = settings.hidePreview || (active.isSensitive && settings.hideSensitive)
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(Neo.Surface, blockShape)
-                    .border(2.dp, Neo.Ink, blockShape)
-                    .padding(10.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
+                    .background(Neo.Lime, blockShape)
+                    .padding(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text(text = "Timer", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Neo.Teal, modifier = Modifier.weight(1f))
-                    Text(text = TimerController.formatDuration(timer.timerRemainingMs), fontSize = 20.sp, fontWeight = FontWeight.Black, color = Neo.DarkGreen)
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    listOf(1 to "1 mnt", 5 to "5 mnt", 10 to "10 mnt").forEach { (minutes, label) ->
-                        val target = minutes * 60_000L
-                        NeoButton(
-                            text = label,
-                            onClick = { actions.timerSetDuration(target) },
-                            compact = true,
-                            background = if (timer.timerDurationMs == target) Neo.Lime else Neo.OffWhite
-                        )
-                    }
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    NeoButton(
-                        text = if (timer.timerRunning) "Jeda" else "Mulai",
-                        onClick = actions::timerToggle,
-                        compact = true,
-                        background = Neo.Lime
-                    )
-                    NeoButton(text = "Reset", onClick = actions::timerReset, compact = true, background = Neo.Surface)
-                }
-            }
-
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(Neo.Surface, blockShape)
-                    .border(2.dp, Neo.Ink, blockShape)
-                    .padding(10.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text(text = "Stopwatch", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Neo.Teal, modifier = Modifier.weight(1f))
-                    Text(
-                        text = TimerController.formatStopwatch(TimerController.stopwatchElapsed(timer, stopwatchNow)),
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.Black,
-                        color = Neo.DarkGreen
-                    )
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    NeoButton(
-                        text = if (timer.stopwatchRunning) "Jeda" else "Mulai",
-                        onClick = actions::stopwatchToggle,
-                        compact = true,
-                        background = Neo.Lime
-                    )
-                    NeoButton(text = "Reset", onClick = actions::stopwatchReset, compact = true, background = Neo.Surface)
-                }
-            }
-
-            if (active != null) {
-                val masked = settings.hidePreview || (active.isSensitive && settings.hideSensitive)
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(Neo.Lime, blockShape)
-                        .border(2.dp, Neo.Ink, blockShape)
-                        .padding(10.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    Text(text = "Notifikasi terbaru \u00B7 ${active.appLabel}", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Neo.DarkGreen)
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(text = active.appLabel.uppercase(), fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Neo.Teal, maxLines = 1)
                     Text(
                         text = if (masked) "Pesan baru dari ${active.appLabel}" else "${active.title}: ${active.preview}",
                         fontSize = 12.sp,
@@ -716,33 +683,26 @@ private fun ExpandedIsland(state: IslandUiState, width: Dp, actions: OverlayActi
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
-                    if (active.canReply) {
-                        NeoButton(
-                            text = "Balas",
-                            onClick = { actions.startReply(active) },
-                            compact = true,
-                            background = Neo.Surface
-                        )
-                    }
+                }
+                if (active.canReply) {
+                    NeoButton(
+                        text = "Balas",
+                        onClick = { actions.startReply(active) },
+                        compact = true,
+                        background = Neo.Surface
+                    )
                 }
             }
+        }
 
+        if (settings.gameMode == GameMode.MANUAL) {
             NeoButton(
-                text = if (settings.gameMode == com.icansoft.island.core.model.GameMode.MANUAL) {
-                    if (settings.manualVisible) "Sembunyikan island (Manual)" else "Tampilkan island (Manual)"
-                } else {
-                    "Buka pengaturan game"
-                },
-                onClick = {
-                    if (settings.gameMode == com.icansoft.island.core.model.GameMode.MANUAL) {
-                        actions.setManualVisible(!settings.manualVisible)
-                    } else {
-                        actions.openDashboard()
-                    }
-                },
+                text = if (settings.manualVisible) "Sembunyikan island (Manual)" else "Tampilkan island (Manual)",
+                onClick = { actions.setManualVisible(!settings.manualVisible) },
                 compact = true,
-                background = Neo.Surface
+                background = Neo.OffWhite
             )
         }
     }
 }
+
