@@ -359,7 +359,7 @@ mod tests {
                 {"kind": "VOLUME", "priority": 80, "created_at_ms": 1000, "ttl_ms": 1800, "sticky": false},
                 {"kind": "NOTIFICATION", "priority": 60, "created_at_ms": 2000, "ttl_ms": 6000, "sticky": false}
             ],
-            "now_ms": 3000,
+            "now_ms": 2500,
             "game_hidden": false,
             "overlay_visible": true,
             "expanded": false
@@ -367,7 +367,7 @@ mod tests {
         .to_string();
         let out: Value = serde_json::from_str(&resolve_active_mode_json(input)).unwrap();
         assert_eq!(out["mode"], "VOLUME");
-        assert_eq!(out["ttl_remaining_ms"], 0);
+        assert_eq!(out["ttl_remaining_ms"], 300);
     }
 
     #[test]

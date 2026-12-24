@@ -105,7 +105,7 @@ jobs:
                   except OSError:
                       continue
                   for i, line in enumerate(lines):
-                      if re.search(r'^(e: |error(\[E\d+\])?:|ERROR:|FAILURE: |> Task .* FAILED|What went wrong|Caused by:)', line.strip()):
+                      if re.search(r'^(e: |error(\[E\d+\])?:|ERROR:|FAILURE: |> Task .* FAILED|What went wrong|Caused by:|test .+ \.\.\. FAILED|thread .+ panicked at|assertion|  left:|  right:)', line.strip()):
                           emit('Gradle', ' '.join(lines[i:i+2]).replace(ROOT, ''))
           if emitted == 0:
               emit('Gradle', 'Langkah gagal tanpa pesan yang bisa diparse; buka log di tab Actions.')
