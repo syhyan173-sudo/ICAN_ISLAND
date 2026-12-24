@@ -33,19 +33,32 @@ class RustBridge(private val fallback: IslandPolicy = KotlinFallbackPolicy) : Is
             nativeClass?.let { return it }
             if (nativeReady == false) return null
             val candidates = listOf(
+                // Candidate 1: Paket dari uniffi.toml package_name
                 "com.icansoft.island.rust.generated.Island_coreKt",
-                "com.icansoft.island.rust.generated.IslandCoreKt",
-                "uniffi.island_core.Island_coreKt"
+                // Candidate 2: Alias tanpa suf Kt (beberapa UniFFI generate tanpa Kt)
+                "com.icansoft.island.rust.generated.IslandCore",
+                // Candidate 3: Package dengan underscore
+                "com.icansoft.island.rust_generated.Island_coreKt",
+                // Candidate 4: Package uniffi standar
+                "uniffi.island_core.Island_coreKt",
+                // Candidate 5: island_core sebagai package utama
+                "island_core.Island_coreKt",
+                // Candidate 6: Nama paket lengkap dari cargo project
+                "com.icansoft.island.rust.Island_coreKt"
             )
             for (name in candidates) {
                 val cls = runCatching { Class.forName(name) }.getOrNull()
                 if (cls != null) {
-                    val ok = runCatching { cls.getMethod("condenseNotificationJson", String::class.java) }
-                        .isSuccess
-                    if (ok) {
-                        nativeClass = cls
-                        nativeReady = true
-                        return cls
+                    try {
+                        val method = cls.getMethod("condenseNotificationJson", String::class.java)
+                        if (method.isSuccess) {
+                            nativeClass = cls
+                            nativeReady = true
+                            Log.i(TAG, "Rust core berhasil di-load dari: $name")
+                            return cls
+                        }
+                    } catch (_: NoSuchMethodException) {
+                        // method tidak ada, coba kandidat selanjutnya
                     }
                 }
             }
