@@ -318,6 +318,8 @@ class SystemStatusCollector(
     }
 
     companion object {
+        private const val TAG = "SystemStatus"
+
         private val HEADPHONE_TYPES = setOf(
             AudioDeviceInfo.TYPE_WIRED_HEADSET,
             AudioDeviceInfo.TYPE_WIRED_HEADPHONES,
