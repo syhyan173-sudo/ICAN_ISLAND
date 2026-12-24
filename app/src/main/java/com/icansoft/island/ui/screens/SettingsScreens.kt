@@ -102,7 +102,28 @@ fun AppearanceScreen(state: IslandUiState, graph: AppGraph, scope: CoroutineScop
     }
     NeoPage(title = "Tampilan", subtitle = "Posisi dan komponen island") {
         NeoCard {
-            Text(text = "Posisi horizontal", fontSize = 15.sp, fontWeight = FontWeight.Black)
+            Text(text = "Posisi bebas (geser)", fontSize = 15.sp, fontWeight = FontWeight.Black)
+            val custom = settings.offsetXDp != null && settings.offsetYDp != null
+            Text(
+                text = if (custom) {
+                    "Posisi kustom aktif (${settings.offsetXDp} dp, ${settings.offsetYDp} dp). Geser pill island di layar untuk memindahkan; boleh nyempil di tepi layar."
+                } else {
+                    "Posisi default di bawah status bar. Geser pill island di layar untuk memindahkan; boleh nyempil di tepi layar (minimal 44 dp tetap terlihat)."
+                },
+                fontSize = 12.sp,
+                color = Neo.Muted
+            )
+            if (custom) {
+                NeoButton(
+                    text = "Reset posisi",
+                    onClick = { updateSettings { it.copy(offsetXDp = null, offsetYDp = null) } },
+                    compact = true,
+                    background = Neo.Surface
+                )
+            }
+        }
+        NeoCard {
+            Text(text = "Posisi horizontal (default)", fontSize = 15.sp, fontWeight = FontWeight.Black)
             listOf(
                 IslandAlignment.LEFT to "Kiri",
                 IslandAlignment.CENTER to "Tengah",
@@ -115,7 +136,7 @@ fun AppearanceScreen(state: IslandUiState, graph: AppGraph, scope: CoroutineScop
                 )
             }
             Text(
-                text = "Island selalu berada di bawah status bar/cutout; posisi horizontal mengikuti pilihan ini.",
+                text = "Dipakai selama island belum pernah digeser (posisi bebas kosong). Setelah digeser, island tetap di posisi terakhir.",
                 fontSize = 12.sp,
                 color = Neo.Muted
             )
@@ -170,7 +191,7 @@ fun AnimationScreen(state: IslandUiState, graph: AppGraph, scope: CoroutineScope
         NeoCard {
             NeoSwitchRow(
                 title = "Aktifkan animasi",
-                subtitle = "Transisi ukuran kartu island",
+                subtitle = "Animasi ukuran overlay sedang dimatikan agar tidak bergetar",
                 checked = settings.animationsEnabled,
                 onCheckedChange = { value -> updateSettings { it.copy(animationsEnabled = value) } }
             )
@@ -257,7 +278,7 @@ fun AboutScreen(state: IslandUiState) {
         NeoCard {
             Text(text = "Arsitektur", fontSize = 15.sp, fontWeight = FontWeight.Black)
             Text(
-                text = "Satu overlay TYPE_APPLICATION_OVERLAY dengan mode Compact, Notifikasi, Quick Reply, Musik, Volume, Event Sistem, dan panel Expanded. State mengalir satu arah: event \u2192 reducer \u2192 StateFlow \u2192 UI.",
+                text = "Satu overlay TYPE_APPLICATION_OVERLAY yang bisa digeser bebas (boleh nyempil di tepi layar) dengan mode Compact, Notifikasi, Quick Reply, Musik, Volume, Event Sistem, dan panel Expanded. State mengalir satu arah: event \u2192 reducer \u2192 StateFlow \u2192 UI.",
                 fontSize = 12.sp
             )
         }

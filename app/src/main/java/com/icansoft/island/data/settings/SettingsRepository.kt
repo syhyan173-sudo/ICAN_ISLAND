@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.floatPreferencesKey
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
@@ -41,6 +42,8 @@ class SettingsRepository(private val context: Context) {
         val REDUCE_MOTION = booleanPreferencesKey("reduce_motion")
         val ANIMATION_SPEED = floatPreferencesKey("animation_speed")
         val MANUAL_VISIBLE = booleanPreferencesKey("manual_visible")
+        val OFFSET_X_DP = intPreferencesKey("offset_x_dp")
+        val OFFSET_Y_DP = intPreferencesKey("offset_y_dp")
     }
 
     val settings: Flow<AppSettings> = context.settingsDataStore.data
@@ -77,7 +80,9 @@ class SettingsRepository(private val context: Context) {
             animationsEnabled = prefs[Keys.ANIMATIONS_ENABLED] ?: defaults.animationsEnabled,
             reduceMotion = prefs[Keys.REDUCE_MOTION] ?: defaults.reduceMotion,
             animationSpeed = prefs[Keys.ANIMATION_SPEED] ?: defaults.animationSpeed,
-            manualVisible = prefs[Keys.MANUAL_VISIBLE] ?: defaults.manualVisible
+            manualVisible = prefs[Keys.MANUAL_VISIBLE] ?: defaults.manualVisible,
+            offsetXDp = prefs[Keys.OFFSET_X_DP],
+            offsetYDp = prefs[Keys.OFFSET_Y_DP]
         )
     }
 
@@ -96,5 +101,12 @@ class SettingsRepository(private val context: Context) {
         prefs[Keys.REDUCE_MOTION] = settings.reduceMotion
         prefs[Keys.ANIMATION_SPEED] = settings.animationSpeed
         prefs[Keys.MANUAL_VISIBLE] = settings.manualVisible
+        if (settings.offsetXDp != null && settings.offsetYDp != null) {
+            prefs[Keys.OFFSET_X_DP] = settings.offsetXDp
+            prefs[Keys.OFFSET_Y_DP] = settings.offsetYDp
+        } else {
+            prefs.remove(Keys.OFFSET_X_DP)
+            prefs.remove(Keys.OFFSET_Y_DP)
+        }
     }
 }

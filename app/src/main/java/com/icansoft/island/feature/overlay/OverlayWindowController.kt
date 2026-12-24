@@ -26,10 +26,13 @@ import com.icansoft.island.state.IslandEvent
 import com.icansoft.island.ui.overlay.IslandOverlayHost
 import com.icansoft.island.ui.theme.IcanIslandTheme
 import kotlinx.coroutines.flow.StateFlow
+import kotlin.math.roundToInt
 
 /**
  * Satu-satunya pemilik window overlay. Visibilitas mengikuti state.overlayVisible;
  * saat mode Quick Reply window menjadi focusable agar IME bisa muncul.
+ * Posisi default mengikuti setting alignment; setelah digeser, posisi absolut
+ * disimpan di setting (dp) dan boleh nyempil di tepi layar.
  */
 class OverlayWindowController(
     private val context: Context,
@@ -82,6 +85,12 @@ class OverlayWindowController(
     private var added = false
     private var focusable = false
     private var lastAlignment: IslandAlignment? = null
+    private var lastOffsetX: Int? = null
+    private var lastOffsetY: Int? = null
+
+    /** Posisi absolut window (px) saat mode bebas/geser; null = posisi default dari alignment. */
+    private var absX: Int? = null
+    private var absY: Int? = null
 
     suspend fun collect(stateFlow: StateFlow<IslandUiState>) {
         stateFlow.collect { state -> apply(state) }
@@ -99,8 +108,14 @@ class OverlayWindowController(
         val needFocus = state.mode == IslandMode.QUICK_REPLY
         if (!added) {
             addWindow(state, needFocus)
-        } else if (needFocus != focusable || state.settings.alignment != lastAlignment) {
-            val params = buildParams(state, needFocus)
+            return
+        }
+        val offsetChanged = state.settings.offsetXDp != lastOffsetX || state.settings.offsetYDp != lastOffsetY
+        if (needFocus != focusable || state.settings.alignment != lastAlignment || offsetChanged) {
+            // Hanya offset tersimpan yang menimpa posisi; perubahan fokus/alignment
+            // tidak boleh mereset posisi hasil geser yang belum selesai disimpan.
+            if (offsetChanged) syncFromSettings(state)
+            val params = buildParams(state.settings.alignment, needFocus)
             composeView?.let { view ->
                 runCatching { windowManager.updateViewLayout(view, params) }
                     .onFailure { Log.w(TAG, "updateViewLayout gagal: ${it.javaClass.simpleName}") }
@@ -108,10 +123,25 @@ class OverlayWindowController(
             if (focusable && !needFocus) hideIme()
             focusable = needFocus
             lastAlignment = state.settings.alignment
+            lastOffsetX = state.settings.offsetXDp
+            lastOffsetY = state.settings.offsetYDp
+        }
+    }
+
+    private fun syncFromSettings(state: IslandUiState) {
+        val ox = state.settings.offsetXDp
+        val oy = state.settings.offsetYDp
+        if (ox != null && oy != null) {
+            absX = (ox * density).roundToInt()
+            absY = (oy * density).roundToInt()
+        } else {
+            absX = null
+            absY = null
         }
     }
 
     private fun addWindow(state: IslandUiState, needFocus: Boolean) {
+        syncFromSettings(state)
         val newOwner = OverlayOwner()
         val view = ComposeView(context).apply {
             setViewTreeLifecycleOwner(newOwner)
@@ -119,12 +149,17 @@ class OverlayWindowController(
             setViewTreeViewModelStoreOwner(newOwner)
             setContent {
                 IcanIslandTheme {
-                    IslandOverlayHost(store = graph.stateStore, actions = actions)
+                    IslandOverlayHost(
+                        store = graph.stateStore,
+                        actions = actions,
+                        onDrag = ::moveBy,
+                        onDragEnd = ::commitPosition
+                    )
                 }
             }
         }
         newOwner.attach()
-        val params = buildParams(state, needFocus)
+        val params = buildParams(state.settings.alignment, needFocus)
         val result = runCatching { windowManager.addView(view, params) }
         if (result.isSuccess) {
             composeView = view
@@ -132,6 +167,8 @@ class OverlayWindowController(
             added = true
             focusable = needFocus
             lastAlignment = state.settings.alignment
+            lastOffsetX = state.settings.offsetXDp
+            lastOffsetY = state.settings.offsetYDp
             newOwner.resume()
         } else {
             Log.w(TAG, "Gagal menambahkan overlay: ${result.exceptionOrNull()?.javaClass?.simpleName}")
@@ -149,8 +186,38 @@ class OverlayWindowController(
         added = false
         focusable = false
         lastAlignment = null
+        lastOffsetX = null
+        lastOffsetY = null
         owner?.destroy()
         owner = null
+    }
+
+    /** Dipanggil dari gesture drag di Compose (delta px); window dipindah real-time. */
+    private fun moveBy(dx: Float, dy: Float) {
+        val view = composeView ?: return
+        if (!added) return
+        val location = IntArray(2)
+        view.getLocationOnScreen(location)
+        val metrics = context.resources.displayMetrics
+        val minVisible = (MIN_VISIBLE_DP * density).roundToInt()
+        val width = view.width.coerceAtLeast(minVisible)
+        val height = view.height.coerceAtLeast(minVisible)
+        val newX = (location[0] + dx).roundToInt()
+            .coerceIn(-(width - minVisible), (metrics.widthPixels - minVisible).coerceAtLeast(0))
+        val newY = (location[1] + dy).roundToInt()
+            .coerceIn(0, (metrics.heightPixels - minVisible).coerceAtLeast(0))
+        absX = newX
+        absY = newY
+        val params = buildParams(graph.stateStore.current().settings.alignment, focusable)
+        runCatching { windowManager.updateViewLayout(view, params) }
+            .onFailure { Log.w(TAG, "Drag gagal: ${it.javaClass.simpleName}") }
+    }
+
+    /** Dipanggil saat jari dilepas; posisi px dikonversi ke dp lalu disimpan. */
+    private fun commitPosition() {
+        val x = absX ?: return
+        val y = absY ?: return
+        actions.saveIslandPosition((x / density).roundToInt(), (y / density).roundToInt())
     }
 
     private fun hideIme() {
@@ -160,12 +227,17 @@ class OverlayWindowController(
         }
     }
 
-    private fun buildParams(state: IslandUiState, needFocus: Boolean): WindowManager.LayoutParams {
-        val alignment = state.settings.alignment
-        val gravity = when (alignment) {
-            IslandAlignment.LEFT -> Gravity.TOP or Gravity.START
-            IslandAlignment.CENTER -> Gravity.TOP or Gravity.CENTER_HORIZONTAL
-            IslandAlignment.RIGHT -> Gravity.TOP or Gravity.END
+    private fun buildParams(alignment: IslandAlignment, needFocus: Boolean): WindowManager.LayoutParams {
+        val ax = absX
+        val ay = absY
+        val gravity = if (ax != null && ay != null) {
+            Gravity.TOP or Gravity.START
+        } else {
+            when (alignment) {
+                IslandAlignment.LEFT -> Gravity.TOP or Gravity.START
+                IslandAlignment.CENTER -> Gravity.TOP or Gravity.CENTER_HORIZONTAL
+                IslandAlignment.RIGHT -> Gravity.TOP or Gravity.END
+            }
         }
         var flags = WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
             WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
@@ -179,8 +251,8 @@ class OverlayWindowController(
             PixelFormat.TRANSLUCENT
         ).apply {
             this.gravity = gravity
-            x = if (alignment == IslandAlignment.CENTER) 0 else (8 * density).toInt()
-            y = statusBarHeight + (4 * density).toInt()
+            x = ax ?: if (alignment == IslandAlignment.CENTER) 0 else (8 * density).roundToInt()
+            y = ay ?: (statusBarHeight + (4 * density).roundToInt())
             if (needFocus) {
                 softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE or
                     WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE
@@ -190,5 +262,8 @@ class OverlayWindowController(
 
     companion object {
         private const val TAG = "IslandOverlay"
+
+        /** Minimal bagian island yang tetap terlihat saat disimpan nyempil di tepi layar. */
+        private const val MIN_VISIBLE_DP = 44f
     }
 }

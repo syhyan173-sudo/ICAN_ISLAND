@@ -5,6 +5,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -28,6 +29,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -37,6 +39,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalView
@@ -73,19 +76,45 @@ import com.icansoft.island.ui.theme.Neo
 import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
+/** Gesture geser island: delta px diteruskan ke controller, posisi disimpan saat jari lepas. */
 @Composable
-fun IslandOverlayHost(store: IslandStateStore, actions: OverlayActions) {
+private fun rememberIslandDrag(
+    onDrag: (Float, Float) -> Unit,
+    onDragEnd: () -> Unit
+): Modifier {
+    val drag by rememberUpdatedState(onDrag)
+    val dragEnd by rememberUpdatedState(onDragEnd)
+    return Modifier.pointerInput(Unit) {
+        detectDragGestures(
+            onDragEnd = { dragEnd() },
+            onDragCancel = { dragEnd() },
+            onDrag = { change, amount ->
+                change.consume()
+                drag(amount.x, amount.y)
+            }
+        )
+    }
+}
+
+@Composable
+fun IslandOverlayHost(
+    store: IslandStateStore,
+    actions: OverlayActions,
+    onDrag: (Float, Float) -> Unit,
+    onDragEnd: () -> Unit
+) {
     val state by store.state.collectAsState()
     val settings = state.settings
     val maxWidth = (LocalConfiguration.current.screenWidthDp.dp - 16.dp).coerceAtLeast(240.dp)
     val cardWidth = minOf(300.dp, maxWidth)
+    val dragModifier = rememberIslandDrag(onDrag, onDragEnd)
 
     // Sengaja tanpa animasi ukuran: window overlay bersifat WRAP_CONTENT, jadi
     // menganimasikan ukuran membuat window di-resize tiap frame dan terlihat bergetar.
     Box(modifier = Modifier.padding(2.dp), contentAlignment = Alignment.TopCenter) {
         when (state.mode) {
             IslandMode.HIDDEN -> Unit
-            IslandMode.COMPACT -> CompactIsland(settings, actions::expand)
+            IslandMode.COMPACT -> CompactIsland(settings, actions::expand, dragModifier)
             IslandMode.NOTIFICATION -> {
                 val view = state.activeNotification
                 if (view != null) {
@@ -94,12 +123,13 @@ fun IslandOverlayHost(store: IslandStateStore, actions: OverlayActions) {
                         count = state.notificationCount,
                         settings = settings,
                         width = cardWidth,
+                        dragModifier = dragModifier,
                         onReply = actions::startReply,
                         onOpen = actions::openNotificationApp,
                         onDismiss = { actions.dismissNotification(view.key) }
                     )
                 } else {
-                    CompactIsland(settings, actions::expand)
+                    CompactIsland(settings, actions::expand, dragModifier)
                 }
             }
             IslandMode.QUICK_REPLY -> {
@@ -114,7 +144,7 @@ fun IslandOverlayHost(store: IslandStateStore, actions: OverlayActions) {
                         onOpenApp = { actions.openApp(quick.packageName) }
                     )
                 } else {
-                    CompactIsland(settings, actions::expand)
+                    CompactIsland(settings, actions::expand, dragModifier)
                 }
             }
             IslandMode.MUSIC -> {
@@ -128,7 +158,7 @@ fun IslandOverlayHost(store: IslandStateStore, actions: OverlayActions) {
                         onPrevious = actions::mediaPrevious
                     )
                 } else {
-                    CompactIsland(settings, actions::expand)
+                    CompactIsland(settings, actions::expand, dragModifier)
                 }
             }
             IslandMode.VOLUME -> {
@@ -143,7 +173,7 @@ fun IslandOverlayHost(store: IslandStateStore, actions: OverlayActions) {
                         onSetPercent = actions::volumeSetPercent
                     )
                 } else {
-                    CompactIsland(settings, actions::expand)
+                    CompactIsland(settings, actions::expand, dragModifier)
                 }
             }
             IslandMode.SYSTEM_EVENT -> {
@@ -151,24 +181,25 @@ fun IslandOverlayHost(store: IslandStateStore, actions: OverlayActions) {
                 if (event != null) {
                     SystemEventIsland(event = event, width = cardWidth)
                 } else {
-                    CompactIsland(settings, actions::expand)
+                    CompactIsland(settings, actions::expand, dragModifier)
                 }
             }
             IslandMode.EXPANDED, IslandMode.STATUS -> {
-                ExpandedIsland(state = state, width = cardWidth, actions = actions)
+                ExpandedIsland(state = state, width = cardWidth, actions = actions, dragModifier = dragModifier)
             }
         }
     }
 }
 
 @Composable
-private fun CompactIsland(settings: AppSettings, onExpand: () -> Unit) {
+private fun CompactIsland(settings: AppSettings, onExpand: () -> Unit, dragModifier: Modifier) {
     val shape = RoundedCornerShape(999.dp)
     Row(
         modifier = Modifier
             .clip(shape)
             .background(Neo.DarkGreen, shape)
             .border(2.dp, if (settings.limeOutline) Neo.Lime else Neo.DarkGreen, shape)
+            .then(dragModifier)
             .clickable(onClick = onExpand)
             .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -210,6 +241,7 @@ private fun NotificationIsland(
     count: Int,
     settings: AppSettings,
     width: Dp,
+    dragModifier: Modifier,
     onReply: (NotificationView) -> Unit,
     onOpen: (NotificationView) -> Unit,
     onDismiss: () -> Unit
@@ -218,7 +250,7 @@ private fun NotificationIsland(
     val title = if (masked) view.appLabel else view.title
     val preview = if (masked) "Pesan baru dari ${view.appLabel}" else view.preview.ifBlank { "Notifikasi baru" }
 
-    NeoCard(modifier = Modifier.width(width), contentPadding = PaddingValues(12.dp)) {
+    NeoCard(modifier = Modifier.width(width).then(dragModifier), contentPadding = PaddingValues(12.dp)) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
@@ -561,14 +593,14 @@ private fun SystemEventIsland(event: SystemEventView, width: Dp) {
 }
 
 @Composable
-private fun ExpandedIsland(state: IslandUiState, width: Dp, actions: OverlayActions) {
+private fun ExpandedIsland(state: IslandUiState, width: Dp, actions: OverlayActions, dragModifier: Modifier) {
     val settings = state.settings
     val timer = state.timer
     val stopwatchNow = rememberTrackedNow(timer.stopwatchRunning, 100L)
     val active = state.activeNotification
     val blockShape = RoundedCornerShape(10.dp)
 
-    NeoCard(modifier = Modifier.width(width), background = Neo.Surface, contentPadding = PaddingValues(12.dp)) {
+    NeoCard(modifier = Modifier.width(width).then(dragModifier), background = Neo.Surface, contentPadding = PaddingValues(12.dp)) {
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(text = "Ican Soft Island", fontSize = 14.sp, fontWeight = FontWeight.Black, color = Neo.DarkGreen)

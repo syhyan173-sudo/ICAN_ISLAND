@@ -86,4 +86,11 @@ class OverlayActions(
             graph.settingsRepository.update { it.copy(manualVisible = visible) }
         }
     }
+
+    /** Menyimpan posisi bebas island (dp dari kiri/atas layar) setelah selesai digeser. */
+    fun saveIslandPosition(xDp: Int, yDp: Int) {
+        scope.launch {
+            graph.settingsRepository.update { it.copy(offsetXDp = xDp, offsetYDp = yDp) }
+        }
+    }
 }

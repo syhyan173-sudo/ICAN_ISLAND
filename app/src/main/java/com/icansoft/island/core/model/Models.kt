@@ -41,7 +41,10 @@ data class AppSettings(
     val animationsEnabled: Boolean = true,
     val reduceMotion: Boolean = false,
     val animationSpeed: Float = 1f,
-    val manualVisible: Boolean = true
+    val manualVisible: Boolean = true,
+    /** Posisi bebas hasil geser (dp dari kiri/atas layar); null = posisi default. */
+    val offsetXDp: Int? = null,
+    val offsetYDp: Int? = null
 )
 
 // ---- Rust-Kotlin shared contracts (JSON boundary) ----
