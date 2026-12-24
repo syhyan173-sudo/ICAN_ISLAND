@@ -71,14 +71,27 @@ dependencies {
 // Rust core (opsional). Jika Cargo/NDK tidak tersedia, build tetap berjalan
 // memakai fallback Kotlin (lihat docs/blueprint/10-rust-kotlin-integration.md).
 // ---------------------------------------------------------------------------
-val cargoAvailable: Boolean = try {
-    val p = ProcessBuilder("cargo", "--version").redirectErrorStream(true).start()
+// Cargo saja tidak cukup: butuh subcommand `cargo ndk` dan NDK terpasang.
+// CI tanpa keduanya otomatis memakai fallback Kotlin.
+fun commandSucceeds(vararg command: String): Boolean = try {
+    val p = ProcessBuilder(*command).redirectErrorStream(true).start()
+    p.inputStream.bufferedReader().use { it.readText() }
     p.waitFor() == 0
 } catch (e: Exception) {
     false
 }
 
-if (cargoAvailable) {
+val ndkInstalled: Boolean = runCatching {
+    val sdk = System.getenv("ANDROID_HOME") ?: System.getenv("ANDROID_SDK_ROOT") ?: return@runCatching false
+    File(sdk, "ndk").listFiles()?.any { it.isDirectory } == true
+}.getOrDefault(false)
+
+val rustToolchainAvailable: Boolean =
+    System.getenv("ISLAND_DISABLE_RUST") != "true" &&
+        commandSucceeds("cargo", "ndk", "--version") &&
+        ndkInstalled
+
+if (rustToolchainAvailable) {
     val rustDir = rootProject.file("rust/island-core")
     val rustJniOut = layout.buildDirectory.dir("generated/rustJniLibs")
     val uniffiOut = layout.buildDirectory.dir("generated/uniffi/kotlin")
@@ -117,5 +130,5 @@ if (cargoAvailable) {
         sourceSets["main"].kotlin.srcDir(uniffiOut)
     }
 } else {
-    logger.lifecycle("Cargo/Cargo-NDK tidak terdeteksi: Rust core dilewati, aplikasi memakai fallback Kotlin.")
+    logger.lifecycle("Cargo-NDK/NDK tidak tersedia: Rust core dilewati, aplikasi memakai fallback Kotlin.")
 }
