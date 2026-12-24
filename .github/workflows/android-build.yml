@@ -31,7 +31,7 @@ jobs:
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
         with:
-          packages: 'platforms;android-34 build-tools;34.0.0'
+          packages: 'platforms;android-34 build-tools;34.0.0 ndk;26.1.10909125'
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
@@ -39,8 +39,19 @@ jobs:
       - name: Make gradlew executable
         run: chmod +x gradlew
 
-      # Rust core opsional: runner ini tidak memasang Cargo/NDK, sehingga
-      # app/build.gradle.kts melewati Rust dan memakai fallback Kotlin.
+      # Rust core opsional: dipasang toolchain + NDK agar benar-benar dikompilasi
+      # dan dibundel ke APK; bila gagal, build ikut gagal (bukan diam-diam fallback).
+      - name: Set up Rust and cargo-ndk
+        shell: bash
+        run: |
+          rustup target add aarch64-linux-android
+          cargo install cargo-ndk --locked
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+
+      - name: Rust core tests
+        shell: bash
+        run: cargo test --manifest-path rust/island-core/Cargo.toml 2>&1 | tee rust-test.log
+
       - name: Unit tests
         id: unit
         shell: bash
@@ -86,7 +97,7 @@ jobs:
                           head = ' / '.join(l.strip() for l in body[:4])
                           emit(f"{tc.get('classname')}.{tc.get('name')}", f"{msg} {head}")
 
-          log_files = [f for f in ('gradle-test.log', 'gradle-apk.log') if glob.glob(f)]
+          log_files = [f for f in ('rust-test.log', 'gradle-test.log', 'gradle-apk.log') if glob.glob(f)]
           if emitted == 0:
               for lf in log_files:
                   try:
@@ -94,7 +105,7 @@ jobs:
                   except OSError:
                       continue
                   for i, line in enumerate(lines):
-                      if re.search(r'^(e: |error:|ERROR:|FAILURE: |> Task .* FAILED|What went wrong|Caused by:)', line.strip()):
+                      if re.search(r'^(e: |error(\[E\d+\])?:|ERROR:|FAILURE: |> Task .* FAILED|What went wrong|Caused by:)', line.strip()):
                           emit('Gradle', ' '.join(lines[i:i+2]).replace(ROOT, ''))
           if emitted == 0:
               emit('Gradle', 'Langkah gagal tanpa pesan yang bisa diparse; buka log di tab Actions.')

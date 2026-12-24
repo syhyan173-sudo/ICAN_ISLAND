@@ -226,7 +226,7 @@ fun AnimationScreen(state: IslandUiState, graph: AppGraph, scope: CoroutineScope
 fun AboutScreen(state: IslandUiState) {
     val context = LocalContext.current
     var crashLog by remember { mutableStateOf(CrashLog.read(context)) }
-    NeoPage(title = "Tentang", subtitle = "Ican Soft Island 1.0.3") {
+    NeoPage(title = "Tentang", subtitle = "Ican Soft Island 1.0.4") {
         if (crashLog != null) {
             NeoCard(background = Neo.Warning) {
                 Text(text = "Laporan masalah terakhir", fontSize = 15.sp, fontWeight = FontWeight.Black)

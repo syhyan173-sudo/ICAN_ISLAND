@@ -12,8 +12,8 @@ android {
         applicationId = "com.icansoft.island"
         minSdk = 31
         targetSdk = 31
-        versionCode = 4
-        versionName = "1.0.3"
+        versionCode = 5
+        versionName = "1.0.4"
     }
 
     buildTypes {
@@ -63,6 +63,8 @@ dependencies {
     implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.datastore.preferences)
     implementation(libs.kotlinx.coroutines.android)
+    // Dibutuhkan binding Kotlin hasil UniFFI untuk Rust core.
+    implementation("net.java.dev.jna:jna:5.14.0@aar")
     debugImplementation(libs.androidx.compose.ui.tooling.preview)
     testImplementation(libs.junit)
 }
